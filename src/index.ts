@@ -1,0 +1,25 @@
+import { createBot } from "./bot.js";
+import { SleepStore } from "./sleeps.js";
+
+function required(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`${name} is required`);
+  return value;
+}
+
+const groupId = Number(required("GROUP_ID"));
+if (!Number.isInteger(groupId)) throw new Error("GROUP_ID must be an integer");
+const timeZone = required("TIME_ZONE");
+new Intl.DateTimeFormat("en-US", { timeZone }); // Throws on an unknown zone, before any time is misread.
+
+const bot = createBot({
+  token: required("BOT_TOKEN"),
+  groupId,
+  timeZone,
+  store: new SleepStore(process.env.DB_PATH ?? "sleeps.db"),
+});
+
+process.once("SIGTERM", () => bot.stop());
+process.once("SIGINT", () => bot.stop());
+
+await bot.start();
