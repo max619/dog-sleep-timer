@@ -1,4 +1,4 @@
-import { createBot } from "./bot.js";
+import { COMMANDS, createBot } from "./bot.js";
 import { SleepStore } from "./sleeps.js";
 
 function required(name: string): string {
@@ -21,5 +21,10 @@ const bot = createBot({
 
 process.once("SIGTERM", () => bot.stop());
 process.once("SIGINT", () => bot.stop());
+
+// Only a convenience, and it fails while GROUP_ID is still 0 during setup, so it must not stop the bot.
+await bot.api
+  .setMyCommands(COMMANDS, { scope: { type: "chat", chat_id: groupId } })
+  .catch(console.error);
 
 await bot.start();

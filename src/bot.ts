@@ -11,6 +11,15 @@ import {
   toInstant,
 } from "./time.js";
 
+export const COMMANDS = [
+  { command: "status", description: "Post a new Status Message" },
+  { command: "awake", description: "End the Timer now, or at a time: /awake 14:40" },
+  { command: "sleep", description: "Add a Manual Entry: /sleep 13:10 14:40" },
+  { command: "sleeps", description: "List the last 7 days, to delete a Sleep" },
+  { command: "stats", description: "Show the last 7 Daily Totals and the Daily Average" },
+  { command: "export", description: "Send every finished Sleep as a CSV file" },
+];
+
 type BotOptions = {
   token: string;
   groupId: number;
