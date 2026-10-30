@@ -1,3 +1,5 @@
+import { mkdirSync } from "node:fs";
+import { dirname } from "node:path";
 import { COMMANDS, createBot } from "./bot.js";
 import { SleepStore } from "./sleeps.js";
 
@@ -12,11 +14,14 @@ if (!Number.isInteger(groupId)) throw new Error("GROUP_ID must be an integer");
 const timeZone = required("TIME_ZONE");
 new Intl.DateTimeFormat("en-US", { timeZone }); // Throws on an unknown zone, before any time is misread.
 
+const dbPath = process.env.DB_PATH ?? "data/sleeps.db";
+mkdirSync(dirname(dbPath), { recursive: true });
+
 const bot = createBot({
   token: required("BOT_TOKEN"),
   groupId,
   timeZone,
-  store: new SleepStore(process.env.DB_PATH ?? "sleeps.db"),
+  store: new SleepStore(dbPath),
 });
 
 process.once("SIGTERM", () => bot.stop());

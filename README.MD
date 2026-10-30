@@ -24,7 +24,7 @@ To correct a Sleep, delete it and add a Manual Entry.
 Requires Docker with Compose on the host.
 
 1. Create a bot with [@BotFather](https://t.me/BotFather), and add it to a group with your Caretakers. Anyone in the group can change the record.
-2. Run `cp .env.example .env`, then set `BOT_TOKEN` and `TIME_ZONE`. Leave `GROUP_ID=0` for now.
+2. Run `cp .env.example .env`, then set `BOT_TOKEN` and `TIME_ZONE`. Leave `GROUP_ID=0` for now. On Linux, also run `mkdir -p data && sudo chown 1000:1000 data`, because the container's user must be able to write there.
 3. Run `docker compose up -d --build`, send `/status` in the group, and read the group's ID from `docker compose logs bot` (`Ignoring update from chat -100...`).
 4. Set `GROUP_ID` to that value and run `docker compose up -d`.
 5. Send `/status` again and pin the message.
@@ -35,10 +35,10 @@ Changing `TIME_ZONE` later keeps every Sleep correct, but past Daily Totals are 
 
 ## Backups
 
-The history is one SQLite file on the `data` volume, so back it up to another machine. Add this to the host's crontab, replacing the paths and the destination:
+The history is one SQLite file, `data/sleeps.db`, so back it up to another machine. Add this to the host's crontab, replacing the path and the destination:
 
 ```cron
-0 3 * * * cd /path/to/dog-sleep-timer && docker compose exec -T bot node dist/backup.js /data/backup.db && docker compose cp bot:/data/backup.db /tmp/sleeps-backup.db && scp /tmp/sleeps-backup.db user@backup-host:backups/
+0 3 * * * cd /path/to/dog-sleep-timer && docker compose exec -T bot node dist/backup.js /data/backup.db && scp data/backup.db user@backup-host:backups/
 ```
 
 ## Development
