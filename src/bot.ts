@@ -1,4 +1,6 @@
 import { Bot, GrammyError, InlineKeyboard, InputFile } from "grammy";
+import { inspect } from "node:util";
+import { SocksProxyAgent } from "socks-proxy-agent";
 import { dailyTotal, parseManualEntry, stats, toCsv, type Sleep, type SleepStore } from "./sleeps.js";
 import {
   addDays,
@@ -20,16 +22,25 @@ export const COMMANDS = [
   { command: "export", description: "Send every finished Sleep as a CSV file" },
 ];
 
+// Network errors quote the request URL, which contains the token.
+export function logError(bot: Bot, error: unknown) {
+  console.error(inspect(error).replaceAll(bot.token, "***"));
+}
+
 type BotOptions = {
   token: string;
   groupId: number;
   timeZone: string;
   store: SleepStore;
+  proxyUrl?: string;
   now?: () => number;
 };
 
-export function createBot({ token, groupId, timeZone, store, now = Date.now }: BotOptions) {
-  const bot = new Bot(token);
+export function createBot({ token, groupId, timeZone, store, proxyUrl, now = Date.now }: BotOptions) {
+  const bot = new Bot(
+    token,
+    proxyUrl ? { client: { baseFetchConfig: { agent: new SocksProxyAgent(proxyUrl) } } } : undefined,
+  );
 
   const describe = ({ startedAt, endedAt }: Sleep) => {
     const end = endedAt === null ? "now" : localClock(endedAt, timeZone);
@@ -183,7 +194,7 @@ export function createBot({ token, groupId, timeZone, store, now = Date.now }: B
   });
 
   // Without this, one failed Telegram call would stop polling.
-  bot.catch((error) => console.error(error.error));
+  bot.catch((error) => logError(bot, error.error));
 
   return bot;
 }

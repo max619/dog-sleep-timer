@@ -33,6 +33,18 @@ If Telegram upgrades the group to a supergroup, its ID changes. Repeat steps 3 a
 
 Changing `TIME_ZONE` later keeps every Sleep correct, but past Daily Totals are recalculated using the new midnight.
 
+## Proxy
+
+To reach Telegram through a SOCKS5 proxy, set `SOCKS_PROXY_URL` in `.env` and run `docker compose up -d`. Leave it empty to connect directly.
+
+```sh
+SOCKS_PROXY_URL=socks5h://user:password@proxy.example.com:1080
+```
+
+- `socks5h://` lets the proxy look up Telegram's address. `socks5://` looks it up on your machine, which fails if your DNS blocks Telegram.
+- Percent-encode special characters in the username or password, for example `@` as `%40`.
+- Inside the container, `127.0.0.1` is the container itself. A proxy on the host needs an address the container can reach, such as `host.docker.internal` on macOS.
+
 ## Backups
 
 The history is one SQLite file, `data/sleeps.db`, so back it up to another machine. Add this to the host's crontab, replacing the path and the destination:
