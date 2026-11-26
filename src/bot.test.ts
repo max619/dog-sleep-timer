@@ -82,13 +82,24 @@ test("other chats can neither read nor change anything", async () => {
 test("the button toggles a Timer on the Status Message", async () => {
   const { store, command, tap, sent, edited } = setup();
   await command("/status");
-  assert.equal(sent().text, "Awake · Today: 0h 0m");
+  assert.equal(sent().text, "Awake · Today: 0h 0m · Barks: 0");
   assert.equal(sent().reply_markup.inline_keyboard[0][0].callback_data, "asleep");
 
   await tap("asleep");
   assert.equal(store.timer()?.startedAt, NOW);
-  assert.equal(edited().text, "😴 Asleep since 12:00 · Today: 0h 0m");
+  assert.equal(edited().text, "😴 Asleep since 12:00 · Today: 0h 0m · Barks: 0");
   assert.equal(edited().reply_markup.inline_keyboard[0][0].callback_data, "awake");
+});
+
+test("the Bark button records a Bark and shows today's count", async () => {
+  const { store, command, tap, edited } = setup();
+  await command("/status");
+  store.addBark(NOW - 86_400_000); // Yesterday's Bark is not counted today.
+  await tap("bark");
+  await tap("bark");
+  assert.deepEqual(store.barks(), [NOW - 86_400_000, NOW, NOW]);
+  assert.equal(edited().text, "Awake · Today: 0h 0m · Barks: 2");
+  assert.equal(edited().reply_markup.inline_keyboard[0][1].callback_data, "bark");
 });
 
 test("stale buttons change nothing", async () => {
@@ -194,10 +205,11 @@ test("/stats reports totals and the average", async () => {
   assert.equal(sent().text, "No Sleeps recorded yet.");
 
   store.add(Date.UTC(2026, 9, 26, 10), Date.UTC(2026, 9, 26, 12));
+  store.addBark(Date.UTC(2026, 9, 26, 23, 59));
   await command("/stats");
   assert.equal(
     sent().text,
-    "Mon 26 Oct: 2h 0m\nTue 27 Oct: 0h 0m (so far)\n\nDaily Average: 2h 0m (excludes today)",
+    "Mon 26 Oct: 2h 0m · Barks: 1\nTue 27 Oct: 0h 0m · Barks: 0 (so far)\n\nDaily Average: 2h 0m (excludes today)",
   );
 });
 

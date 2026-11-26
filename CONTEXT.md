@@ -40,6 +40,10 @@ _Avoid_: Trainer, vet, analyst
 The single time zone, where the dog lives, used to read every typed time and to define every calendar date.
 _Avoid_: Local time, user time zone
 
+**Bark**:
+One time the dog barked, recorded with its timestamp by tapping Bark on the Status Message. Barks are counted per calendar date in the Household Time Zone.
+_Avoid_: Woof, noise
+
 **Status Message**:
 The one current message in the Household Group that shows whether the dog is asleep and offers the next action.
 _Avoid_: Dashboard, panel

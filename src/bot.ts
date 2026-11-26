@@ -18,7 +18,7 @@ export const COMMANDS = [
   { command: "awake", description: "End the Timer now, or at a time: /awake 14:40" },
   { command: "sleep", description: "Add a Manual Entry: /sleep 13:10 14:40" },
   { command: "sleeps", description: "List the last 7 days, to delete a Sleep" },
-  { command: "stats", description: "Show the last 7 Daily Totals and the Daily Average" },
+  { command: "stats", description: "Show the last 7 Daily Totals, Barks and the Daily Average" },
   { command: "export", description: "Send every finished Sleep as a CSV file" },
 ];
 
@@ -48,10 +48,13 @@ export function createBot({ token, groupId, timeZone, store, proxyUrl, now = Dat
     return `${date} ${localClock(startedAt, timeZone)}–${end}`;
   };
 
+  const barksOn = (date: string) =>
+    store.barks().filter((barkedAt) => localDate(barkedAt, timeZone) === date).length;
+
   const statusText = () => {
     const current = now();
     const today = localDate(current, timeZone);
-    const total = formatDuration(dailyTotal(store.all(), today, current, timeZone));
+    const total = `${formatDuration(dailyTotal(store.all(), today, current, timeZone))} · Barks: ${barksOn(today)}`;
     const timer = store.timer();
     if (!timer) return `Awake · Today: ${total}`;
     const startDate = localDate(timer.startedAt, timeZone);
@@ -61,9 +64,10 @@ export function createBot({ token, groupId, timeZone, store, proxyUrl, now = Dat
   };
 
   const statusKeyboard = () =>
-    store.timer()
+    (store.timer()
       ? new InlineKeyboard().text("Awake", "awake")
-      : new InlineKeyboard().text("Asleep", "asleep");
+      : new InlineKeyboard().text("Asleep", "asleep")
+    ).text("Bark", "bark");
 
   const postStatus = async () => {
     const previous = store.statusMessageId();
@@ -138,7 +142,7 @@ export function createBot({ token, groupId, timeZone, store, proxyUrl, now = Dat
     const today = localDate(current, timeZone);
     const lines = days.map(
       ({ date, total }) =>
-        `${formatDate(date)}: ${formatDuration(total)}${date === today ? " (so far)" : ""}`,
+        `${formatDate(date)}: ${formatDuration(total)} · Barks: ${barksOn(date)}${date === today ? " (so far)" : ""}`,
     );
     const summary =
       average === null
@@ -162,6 +166,12 @@ export function createBot({ token, groupId, timeZone, store, proxyUrl, now = Dat
 
   bot.callbackQuery("awake", async (ctx) => {
     store.endTimer(now());
+    await refreshStatus();
+    await ctx.answerCallbackQuery();
+  });
+
+  bot.callbackQuery("bark", async (ctx) => {
+    store.addBark(now());
     await refreshStatus();
     await ctx.answerCallbackQuery();
   });

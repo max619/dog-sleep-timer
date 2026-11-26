@@ -14,7 +14,7 @@ The pinned Status Message has one button that starts or ends a Timer. Everything
 | `/sleep yesterday 13:10 14:40` | Adds a Manual Entry that ended yesterday |
 | `/sleep 22:30 06:30` | An earlier end time means the Sleep crossed midnight |
 | `/sleeps` | Lists the last 7 days, with a delete button on each Sleep |
-| `/stats` | Shows the last 7 Daily Totals and the Daily Average |
+| `/stats` | Shows the last 7 Daily Totals, Barks per day and the Daily Average |
 | `/export` | Sends every finished Sleep as a CSV file for the Dog Handler |
 
 To correct a Sleep, delete it and add a Manual Entry.

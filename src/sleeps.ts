@@ -21,6 +21,10 @@ export class SleepStore {
         id INTEGER PRIMARY KEY CHECK (id = 1),
         message_id INTEGER NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS barks (
+        id INTEGER PRIMARY KEY,
+        barked_at INTEGER NOT NULL
+      );
     `);
   }
 
@@ -66,6 +70,17 @@ export class SleepStore {
 
   remove(id: number): boolean {
     return this.#db.prepare("DELETE FROM sleeps WHERE id = ?").run(id).changes > 0;
+  }
+
+  addBark(barkedAt: number): void {
+    this.#db.prepare("INSERT INTO barks (barked_at) VALUES (?)").run(barkedAt);
+  }
+
+  barks(): number[] {
+    return this.#db
+      .prepare("SELECT barked_at FROM barks ORDER BY barked_at")
+      .all()
+      .map((row) => row.barked_at as number);
   }
 
   statusMessageId(): number | undefined {
