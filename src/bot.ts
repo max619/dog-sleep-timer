@@ -1,7 +1,16 @@
 import { Bot, GrammyError, InlineKeyboard, InputFile } from "grammy";
 import { inspect } from "node:util";
 import { SocksProxyAgent } from "socks-proxy-agent";
-import { dailyTotal, parseManualEntry, stats, toCsv, type Sleep, type SleepStore } from "./sleeps.js";
+import {
+  BARK_REASONS,
+  dailyTotal,
+  parseManualEntry,
+  stats,
+  toCsv,
+  type BarkReason,
+  type Sleep,
+  type SleepStore,
+} from "./sleeps.js";
 import {
   addDays,
   formatDate,
@@ -49,12 +58,19 @@ export function createBot({ token, groupId, timeZone, store, proxyUrl, now = Dat
   };
 
   const barksOn = (date: string) =>
-    store.barks().filter((barkedAt) => localDate(barkedAt, timeZone) === date).length;
+    store.barks().filter(({ barkedAt }) => localDate(barkedAt, timeZone) === date);
+
+  const barkSummary = (date: string) => {
+    const barks = barksOn(date);
+    if (barks.length === 0) return "Barks: 0";
+    const count = (reason: BarkReason) => barks.filter((bark) => bark.reason === reason).length;
+    return `Barks: ${barks.length} (Trigger ${count("trigger")}, Attention ${count("attention")}, Other ${count("other")})`;
+  };
 
   const statusText = () => {
     const current = now();
     const today = localDate(current, timeZone);
-    const total = `${formatDuration(dailyTotal(store.all(), today, current, timeZone))} · Barks: ${barksOn(today)}`;
+    const total = `${formatDuration(dailyTotal(store.all(), today, current, timeZone))} · Barks: ${barksOn(today).length}`;
     const timer = store.timer();
     if (!timer) return `Awake · Today: ${total}`;
     const startDate = localDate(timer.startedAt, timeZone);
@@ -142,7 +158,7 @@ export function createBot({ token, groupId, timeZone, store, proxyUrl, now = Dat
     const today = localDate(current, timeZone);
     const lines = days.map(
       ({ date, total }) =>
-        `${formatDate(date)}: ${formatDuration(total)} · Barks: ${barksOn(date)}${date === today ? " (so far)" : ""}`,
+        `${formatDate(date)}: ${formatDuration(total)}${date === today ? " (so far)" : ""} · ${barkSummary(date)}`,
     );
     const summary =
       average === null
@@ -171,7 +187,20 @@ export function createBot({ token, groupId, timeZone, store, proxyUrl, now = Dat
   });
 
   bot.callbackQuery("bark", async (ctx) => {
-    store.addBark(now());
+    await ctx.editMessageReplyMarkup({
+      reply_markup: new InlineKeyboard()
+        .text("Trigger", "bark:trigger")
+        .text("Asks for attention", "bark:attention")
+        .text("Other", "bark:other")
+        .row()
+        .text("Cancel", "bark:cancel"),
+    });
+    await ctx.answerCallbackQuery();
+  });
+
+  bot.callbackQuery(new RegExp(`^bark:(${BARK_REASONS.join("|")}|cancel)$`), async (ctx) => {
+    const choice = ctx.match[1]!;
+    if (choice !== "cancel") store.addBark(now(), choice as BarkReason);
     await refreshStatus();
     await ctx.answerCallbackQuery();
   });

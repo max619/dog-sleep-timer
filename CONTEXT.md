@@ -41,7 +41,7 @@ The single time zone, where the dog lives, used to read every typed time and to 
 _Avoid_: Local time, user time zone
 
 **Bark**:
-One time the dog barked, recorded with its timestamp by tapping Bark on the Status Message. Barks are counted per calendar date in the Household Time Zone.
+One time the dog barked, recorded with its timestamp and a reason (Trigger, Asks for attention or Other) by tapping Bark on the Status Message and choosing the reason. Barks are counted per calendar date in the Household Time Zone.
 _Avoid_: Woof, noise
 
 **Status Message**:

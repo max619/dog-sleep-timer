@@ -1,4 +1,8 @@
 import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { createBot } from "./bot.js";
 import { SleepStore } from "./sleeps.js";
@@ -91,15 +95,40 @@ test("the button toggles a Timer on the Status Message", async () => {
   assert.equal(edited().reply_markup.inline_keyboard[0][0].callback_data, "awake");
 });
 
-test("the Bark button records a Bark and shows today's count", async () => {
-  const { store, command, tap, edited } = setup();
+test("the Bark button asks for a reason, then records the Bark and shows today's count", async () => {
+  const { store, calls, command, tap, edited } = setup();
   await command("/status");
-  store.addBark(NOW - 86_400_000); // Yesterday's Bark is not counted today.
+  store.addBark(NOW - 86_400_000, "other"); // Yesterday's Bark is not counted today.
+
   await tap("bark");
-  await tap("bark");
-  assert.deepEqual(store.barks(), [NOW - 86_400_000, NOW, NOW]);
-  assert.equal(edited().text, "Awake · Today: 0h 0m · Barks: 2");
+  const menu = calls.at(-2)!.payload.reply_markup.inline_keyboard.flat();
+  assert.deepEqual(
+    menu.map((button: any) => button.callback_data),
+    ["bark:trigger", "bark:attention", "bark:other", "bark:cancel"],
+  );
+  assert.equal(store.barks().length, 1, "opening the menu records nothing");
+
+  await tap("bark:cancel");
+  assert.equal(store.barks().length, 1);
   assert.equal(edited().reply_markup.inline_keyboard[0][1].callback_data, "bark");
+
+  await tap("bark:trigger");
+  await tap("bark:attention");
+  await tap("bark:nonsense");
+  assert.deepEqual(store.barks().slice(1).map((bark) => ({ ...bark })), [
+    { barkedAt: NOW, reason: "trigger" },
+    { barkedAt: NOW, reason: "attention" },
+  ]);
+  assert.equal(edited().text, "Awake · Today: 0h 0m · Barks: 2");
+});
+
+test("Barks saved before reasons existed become Other", () => {
+  const path = join(mkdtempSync(join(tmpdir(), "barks-")), "db.sqlite");
+  const old = new DatabaseSync(path);
+  old.exec("CREATE TABLE barks (id INTEGER PRIMARY KEY, barked_at INTEGER NOT NULL)");
+  old.exec("INSERT INTO barks (barked_at) VALUES (5)");
+  old.close();
+  assert.deepEqual(new SleepStore(path).barks().map((bark) => ({ ...bark })), [{ barkedAt: 5, reason: "other" }]);
 });
 
 test("stale buttons change nothing", async () => {
@@ -205,11 +234,13 @@ test("/stats reports totals and the average", async () => {
   assert.equal(sent().text, "No Sleeps recorded yet.");
 
   store.add(Date.UTC(2026, 9, 26, 10), Date.UTC(2026, 9, 26, 12));
-  store.addBark(Date.UTC(2026, 9, 26, 23, 59));
+  store.addBark(Date.UTC(2026, 9, 26, 9), "trigger");
+  store.addBark(Date.UTC(2026, 9, 26, 10), "trigger");
+  store.addBark(Date.UTC(2026, 9, 26, 23, 59), "attention");
   await command("/stats");
   assert.equal(
     sent().text,
-    "Mon 26 Oct: 2h 0m · Barks: 1\nTue 27 Oct: 0h 0m · Barks: 0 (so far)\n\nDaily Average: 2h 0m (excludes today)",
+    "Mon 26 Oct: 2h 0m · Barks: 3 (Trigger 2, Attention 1, Other 0)\nTue 27 Oct: 0h 0m (so far) · Barks: 0\n\nDaily Average: 2h 0m (excludes today)",
   );
 });
 

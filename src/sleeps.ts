@@ -2,6 +2,9 @@ import { DatabaseSync } from "node:sqlite";
 import { addDays, localClock, localDate, parseClock, toInstant } from "./time.js";
 
 export type Sleep = { id: number; startedAt: number; endedAt: number | null };
+export const BARK_REASONS = ["trigger", "attention", "other"] as const;
+export type BarkReason = (typeof BARK_REASONS)[number];
+export type Bark = { barkedAt: number; reason: BarkReason };
 
 const COLUMNS = "id, started_at AS startedAt, ended_at AS endedAt";
 const FOREVER = Number.MAX_SAFE_INTEGER;
@@ -23,9 +26,14 @@ export class SleepStore {
       );
       CREATE TABLE IF NOT EXISTS barks (
         id INTEGER PRIMARY KEY,
-        barked_at INTEGER NOT NULL
+        barked_at INTEGER NOT NULL,
+        reason TEXT NOT NULL CHECK (reason IN ('trigger', 'attention', 'other'))
       );
     `);
+    // Barks recorded before reasons existed become "other".
+    if (!this.#db.prepare("SELECT 1 FROM pragma_table_info('barks') WHERE name = 'reason'").get()) {
+      this.#db.exec("ALTER TABLE barks ADD COLUMN reason TEXT NOT NULL DEFAULT 'other'");
+    }
   }
 
   all(): Sleep[] {
@@ -72,15 +80,14 @@ export class SleepStore {
     return this.#db.prepare("DELETE FROM sleeps WHERE id = ?").run(id).changes > 0;
   }
 
-  addBark(barkedAt: number): void {
-    this.#db.prepare("INSERT INTO barks (barked_at) VALUES (?)").run(barkedAt);
+  addBark(barkedAt: number, reason: BarkReason): void {
+    this.#db.prepare("INSERT INTO barks (barked_at, reason) VALUES (?, ?)").run(barkedAt, reason);
   }
 
-  barks(): number[] {
+  barks(): Bark[] {
     return this.#db
-      .prepare("SELECT barked_at FROM barks ORDER BY barked_at")
-      .all()
-      .map((row) => row.barked_at as number);
+      .prepare("SELECT barked_at AS barkedAt, reason FROM barks ORDER BY barked_at")
+      .all() as unknown as Bark[];
   }
 
   statusMessageId(): number | undefined {
